@@ -14,7 +14,7 @@
     dessert: 'Desserts',
     sauce: 'Sauces & dips'
   };
-  var VERSION_APP = 5; // à garder égal au numéro de VERSION dans sw.js
+  var VERSION_APP = 6; // à garder égal au numéro de VERSION dans sw.js
   var RAYONS_NON_VEGE = { 'Viandes & volailles': 1, 'Charcuterie': 1, 'Poissons & fruits de mer': 1 };
 
   /* ---------- Mémoire (localStorage) ---------- */
@@ -314,7 +314,16 @@
     return '<span class="etoiles-mini">' + '★★★★★'.slice(0, n) + '</span>';
   }
 
-  function carte(r, manquants, facultatifIci) {
+  /* Ingrédients cochés (hors 📌 « toujours en stock ») que la recette utilise. */
+  function utilises(r) {
+    var noms = [];
+    Object.keys(etat.stock).forEach(function (id) {
+      if (etat.stock[id] && !etat.toujours[id] && r.idsTous[id]) noms.push(ING[id] ? ING[id].nom : id);
+    });
+    return noms;
+  }
+
+  function carte(r, manquants, facultatifIci, utilise) {
     var c = cuissonDe(r.id, r.temp, r.temps);
     var note = etat.notes[r.id];
     var badge = manquants.length === 0
@@ -325,6 +334,7 @@
       '<div class="meta"><span>🌡️ ' + echapper(c.temp) + '</span><span>⏱️ ' + echapper(c.temps) + '</span>' +
       '<span>' + CATS[r.cat] + '</span>' + (r.vegetarien ? '<span>🌱</span>' : '') +
       (note && note.etoiles ? etoilesTexte(note.etoiles) : '') + '</div>' +
+      (utilise && utilise.length ? '<span class="utilise">✔ Utilise : ' + echapper(utilise.join(', ')) + '</span>' : '') +
       badge + (facultatifIci ? '<span class="badge option">' + echapper(facultatifIci) + ' : facultatif ici</span>' : '') + '</button>';
   }
 
@@ -363,21 +373,37 @@
       if (q && r.texteRecherche.indexOf(q) < 0) return;
       var lien = filtreAliment ? lienAliment(r) : 2;
       if (!lien) return;
-      liste.push({ r: r, m: m, opt: lien === 1 });
+      var u = utilises(r);
+      liste.push({ r: r, m: m, opt: lien === 1, u: u, avec: u.length > 0 });
     });
     var note = function (x) { return (etat.notes[x.r.id] && etat.notes[x.r.id].etoiles) || 0; };
+    var nbCoches = Object.keys(etat.stock).filter(function (id) { return etat.stock[id] && !etat.toujours[id]; }).length;
+    var grouper = f.tri === 'pertinence' && nbCoches > 0;
     liste.sort(function (a, b) {
       if (a.opt !== b.opt) return a.opt ? 1 : -1; // ingrédient obligatoire d'abord
+      if (grouper && a.avec !== b.avec) return a.avec ? -1 : 1; // recettes avec mes ingrédients cochés d'abord
       if (f.tri === 'note') return note(b) - note(a) || a.m.length - b.m.length || a.r.nom.localeCompare(b.r.nom);
       if (f.tri === 'duree') return dureeDe(a.r) - dureeDe(b.r) || a.r.nom.localeCompare(b.r.nom);
       if (f.tri === 'nom') return a.r.nom.localeCompare(b.r.nom);
-      return a.m.length - b.m.length || note(b) - note(a) || a.r.nom.localeCompare(b.r.nom);
+      return a.m.length - b.m.length || b.u.length - a.u.length || note(b) - note(a) || a.r.nom.localeCompare(b.r.nom);
     });
     var nbStock = Object.keys(etat.stock).length;
     document.getElementById('compte-rec').textContent = liste.length + ' recette(s) sur ' + RECETTES.length +
       (nbStock === 0 ? ' — astuce : cochez vos ingrédients dans le garde-manger.' : '');
+    var html = [];
+    var nbAvec = liste.filter(function (x) { return x.avec; }).length;
+    if (grouper && nbAvec === 0 && liste.length) {
+      html.push('<p class="separateur">Aucune recette avec vos ingrédients cochés ne correspond aux filtres. ' +
+        'Choisissez « Toutes » en haut pour en voir plus.</p>');
+    }
+    liste.forEach(function (x, i) {
+      if (grouper && !x.avec && nbAvec > 0 && (i === 0 || liste[i - 1].avec)) {
+        html.push('<p class="separateur">Autres recettes (n\'utilisent rien de ce que vous avez coché)</p>');
+      }
+      html.push(carte(x.r, x.m, x.opt ? filtreAliment.titre : '', x.u));
+    });
     document.getElementById('liste-rec').innerHTML = liste.length
-      ? liste.map(function (x) { return carte(x.r, x.m, x.opt ? filtreAliment.titre : ''); }).join('')
+      ? html.join('')
       : '<p class="vide">Aucune recette avec ces filtres.<br>Essayez « Toutes » ou cochez d\'autres ingrédients.</p>';
   }
 

@@ -186,3 +186,8 @@ main { max-width: 1100px; margin: 0 auto; padding: 12px; }
 .alerte-temp { color: var(--manque); font-size: 13px; margin-top: 4px; }
 .alerte-temp[hidden] { display: none; }
 .version-app { text-align: center; color: var(--gris); font-size: 12px; margin: 18px 0 4px; }
+
+/* Lien garde-manger → recettes */
+.utilise { font-size: 14px; color: var(--vert); font-weight: 600; }
+.separateur { grid-column: 1 / -1; margin: 14px 0 2px; padding: 8px 12px; border-radius: 10px;
+  background: #f5f5f4; color: var(--gris); font-weight: 600; }
