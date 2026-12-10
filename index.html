@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mes recettes Airfryer</title>
+<meta name="theme-color" content="#c2410c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="entete">
+  <h1 id="titre">Mon garde-manger</h1>
+</header>
+
+<main>
+  <!-- ÉCRAN 1 : GARDE-MANGER -->
+  <section id="ecran-stock" class="ecran actif">
+    <div class="barre-outils">
+      <input id="recherche-ing" type="search" placeholder="Chercher un ingrédient…" autocomplete="off">
+      <button id="btn-decocher" class="btn-secondaire">Tout décocher</button>
+    </div>
+    <p class="aide">Cochez ce que vous avez. Touchez 📌 pour marquer un ingrédient « toujours en stock » (épices, huile…) : il restera coché.</p>
+    <div id="resume-stock" class="resume"></div>
+    <div id="liste-ing"></div>
+  </section>
+
+  <!-- ÉCRAN 2 : RECETTES -->
+  <section id="ecran-recettes" class="ecran">
+    <div class="barre-outils">
+      <input id="recherche-rec" type="search" placeholder="Chercher une recette…" autocomplete="off">
+    </div>
+    <div class="filtres">
+      <div class="groupe-filtre" id="filtre-manque">
+        <button data-v="0">✅ J'ai tout</button>
+        <button data-v="1" class="on">Il manque 1 max</button>
+        <button data-v="99">Toutes</button>
+      </div>
+      <div class="groupe-filtre" id="filtre-duree">
+        <button data-v="15">≤ 15 min</button>
+        <button data-v="30">≤ 30 min</button>
+        <button data-v="999" class="on">Toute durée</button>
+      </div>
+      <div class="groupe-filtre">
+        <button id="filtre-vege">🌱 Végétarien</button>
+        <select id="filtre-cat"></select>
+        <select id="tri">
+          <option value="pertinence">Tri : ce que j'ai</option>
+          <option value="note">Tri : mieux notées</option>
+          <option value="duree">Tri : plus rapides</option>
+          <option value="nom">Tri : A → Z</option>
+        </select>
+      </div>
+    </div>
+    <div id="compte-rec" class="resume"></div>
+    <div id="liste-rec" class="grille"></div>
+  </section>
+
+  <!-- ÉCRAN 3 : FAVORIS -->
+  <section id="ecran-favoris" class="ecran">
+    <div id="liste-fav" class="grille"></div>
+  </section>
+
+  <!-- ÉCRAN 4 : CUISSONS DE BASE -->
+  <section id="ecran-base" class="ecran">
+    <div class="barre-outils">
+      <input id="recherche-base" type="search" placeholder="Chercher un aliment (frites, saumon…)" autocomplete="off">
+    </div>
+    <p class="aide">Temps de cuisson simples, sans recette. Touchez une ligne pour ajuster le temps ou la température.</p>
+    <div id="liste-base"></div>
+  </section>
+
+  <!-- FICHE RECETTE -->
+  <section id="ecran-fiche" class="ecran">
+    <button id="btn-retour" class="btn-retour">← Retour</button>
+    <div id="fiche" class="fiche"></div>
+  </section>
+</main>
+
+<nav class="onglets">
+  <button data-ecran="stock" class="on"><span>🧺</span>Garde-manger</button>
+  <button data-ecran="recettes"><span>🍽️</span>Recettes</button>
+  <button data-ecran="favoris"><span>♥</span>Favoris</button>
+  <button data-ecran="base"><span>⏱️</span>Cuissons</button>
+</nav>
+
+<script src="ingredients.js"></script>
+<script src="recettes.js"></script>
+<script src="base.js"></script>
+<script src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+</script>
+</body>
+</html>
