@@ -1,6 +1,6 @@
 /* Mode hors ligne : garde une copie des fichiers de l'appli dans la tablette.
    Changer VERSION à chaque mise à jour pour que la tablette récupère les nouveaux fichiers. */
-var VERSION = 'airfryer-v4';
+var VERSION = 'airfryer-v5';
 var FICHIERS = ['./', 'index.html', 'style.css', 'app.js', 'ingredients.js', 'recettes.js', 'base.js',
   'manifest.json', 'icon-192.png', 'icon-512.png'];
 
@@ -18,7 +18,7 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    fetch(e.request).then(function (rep) {
+    fetch(e.request, { cache: 'no-store' }).then(function (rep) {
       var copie = rep.clone();
       caches.open(VERSION).then(function (c) { c.put(e.request, copie); });
       return rep;

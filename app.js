@@ -14,6 +14,7 @@
     dessert: 'Desserts',
     sauce: 'Sauces & dips'
   };
+  var VERSION_APP = 5; // à garder égal au numéro de VERSION dans sw.js
   var RAYONS_NON_VEGE = { 'Viandes & volailles': 1, 'Charcuterie': 1, 'Poissons & fruits de mer': 1 };
 
   /* ---------- Mémoire (localStorage) ---------- */
@@ -147,6 +148,26 @@
     return reg && reg.temps ? minutes(reg.temps) : r.duree;
   }
 
+  /* ---------- Saisie de température : chiffres seulement, « °C » ajouté automatiquement ---------- */
+  function champTemp(id, valeur) {
+    var m = String(valeur).match(/^\s*(\d+)\s*°?\s*C?\s*$/i); // « 180 °C » -> 180 ; « 160 puis 180 °C » -> vide
+    var n = m ? m[1] : '';
+    return '<label>Température<span class="champ-temp"><input id="' + id + '" class="temp-num" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="' + n + '" placeholder="ex. 180">' +
+      '<span>°C</span></span><small class="alerte-temp"' + (Number(n) > 200 ? '' : ' hidden') + '>Plus de 200 °C : au-delà du maximum de votre Philips.</small></label>';
+  }
+  function formaterTemp(saisie) {
+    var n = String(saisie).replace(/\D/g, '');
+    return n ? Number(n) + ' °C' : '';
+  }
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el.classList || !el.classList.contains('temp-num')) return;
+    var propre = el.value.replace(/\D/g, '').slice(0, 3);
+    if (propre !== el.value) el.value = propre;
+    var alerte = el.parentNode.parentNode.querySelector('.alerte-temp');
+    if (alerte) alerte.hidden = !(Number(propre) > 200);
+  });
+
   /* ---------- Navigation ---------- */
   var TITRES = { stock: 'Mon garde-manger', recettes: 'Recettes possibles', favoris: 'Mes favoris', base: 'Cuissons de base', fiche: 'Recette' };
   var ecranCourant = 'stock';
@@ -221,6 +242,7 @@
     var nbT = Object.keys(etat.toujours).filter(function (k) { return etat.toujours[k]; }).length;
     document.getElementById('resume-stock').textContent =
       nb + ' ingrédient(s) coché(s) · ' + nbT + ' toujours en stock 📌';
+    document.getElementById('version-app').textContent = 'version ' + VERSION_APP;
   }
 
   document.getElementById('liste-ing').addEventListener('click', function (e) {
@@ -412,7 +434,7 @@
       (c.modifTemps ? '<div class="origine">origine : ' + echapper(r.temps) + '</div>' : '') + '</div>' +
       '<button class="btn-edit" id="btn-edit">✏️ Ajuster</button></div>';
     h += '<div class="edit-cuisson" id="edit-cuisson">' +
-      '<label>Température<input id="in-temp" value="' + echapper(c.temp) + '"></label>' +
+      champTemp('in-temp', c.temp) +
       '<label>Temps<input id="in-temps" value="' + echapper(c.temps) + '"></label>' +
       '<button class="btn-principal" id="btn-save-cuisson">Enregistrer</button>' +
       '<button class="btn-secondaire" id="btn-reset-cuisson">Revenir à l\'origine</button></div>';
@@ -448,7 +470,7 @@
       document.getElementById('edit-cuisson').classList.toggle('ouvert');
     };
     document.getElementById('btn-save-cuisson').onclick = function () {
-      var t = document.getElementById('in-temp').value.trim();
+      var t = formaterTemp(document.getElementById('in-temp').value);
       var d = document.getElementById('in-temps').value.trim();
       var reg = {};
       if (t && t !== r.temp) reg.temp = t;
@@ -576,7 +598,7 @@
           '<span class="v' + (c.modifTemps ? ' modifie' : '') + '">' + echapper(c.temps) + '</span></button>';
         if (baseOuverte === i) {
           html += '<div class="edit-base">' +
-            '<label>Température<input id="b-temp" value="' + echapper(c.temp) + '"></label>' +
+            champTemp('b-temp', c.temp) +
             '<label>Temps<input id="b-temps" value="' + echapper(c.temps) + '"></label>' +
             '<button class="btn-principal" id="b-save">Enregistrer</button>' +
             '<button class="btn-secondaire" id="b-reset">Origine : ' + echapper(b[2] + ', ' + b[3]) + '</button></div>';
@@ -588,7 +610,7 @@
     if (baseOuverte !== null && document.getElementById('b-save')) {
       var b = BASE[baseOuverte], id = idBase(b);
       document.getElementById('b-save').onclick = function () {
-        var t = document.getElementById('b-temp').value.trim();
+        var t = formaterTemp(document.getElementById('b-temp').value);
         var d = document.getElementById('b-temps').value.trim();
         var reg = {};
         if (t && t !== b[2]) reg.temp = t;

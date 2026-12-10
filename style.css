@@ -180,3 +180,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 12px; }
 .bandeau button { margin-left: auto; padding: 6px 14px; border-radius: 20px; border: 2px solid var(--orange); background: #fff; color: var(--orange); font-size: 16px; cursor: pointer; }
 .badge.option { background: #f5f5f4; color: var(--gris); margin-left: 6px; }
 .bandeau[hidden] { display: none; }
+.champ-temp { display: flex; align-items: center; gap: 6px; }
+.champ-temp input { width: 90px !important; }
+.champ-temp span { font-size: 18px; font-weight: 700; color: var(--texte); }
+.alerte-temp { color: var(--manque); font-size: 13px; margin-top: 4px; }
+.alerte-temp[hidden] { display: none; }
+.version-app { text-align: center; color: var(--gris); font-size: 12px; margin: 18px 0 4px; }

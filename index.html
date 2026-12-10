@@ -26,6 +26,7 @@
     <p class="aide">Cochez ce que vous avez. Touchez 📌 pour marquer un ingrédient « toujours en stock » (épices, huile…) : il restera coché.</p>
     <div id="resume-stock" class="resume"></div>
     <div id="liste-ing"></div>
+    <p id="version-app" class="version-app"></p>
   </section>
 
   <!-- ÉCRAN 2 : RECETTES -->
@@ -94,7 +95,16 @@
 <script src="app.js"></script>
 <script>
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    // Quand une nouvelle version est installée, recharger la page une seule fois pour l'afficher.
+    var avaitVersion = !!navigator.serviceWorker.controller, recharge = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!avaitVersion || recharge) return;
+      recharge = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      if (reg.update) reg.update();
+    }).catch(function () {});
   }
 </script>
 </body>
