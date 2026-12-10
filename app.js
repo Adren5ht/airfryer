@@ -81,6 +81,16 @@
       });
     });
     r.vegetarien = vege;
+    // tous les ingrédients cités (obligatoires et facultatifs), pour le lien depuis « Cuissons »
+    r.idsObl = {}; r.idsTous = {};
+    r.ing.forEach(function (l) {
+      (l[0] || '').trim().split(/\s+/).forEach(function (tok) {
+        if (!tok) return;
+        var opt = tok.charAt(0) === '?';
+        tok.replace(/^\?/, '').split('|').forEach(function (id) { r.idsTous[id] = true; if (!opt) r.idsObl[id] = true; });
+      });
+    });
+    r.texteNom = normaliser(r.nom);
     r.texteRecherche = normaliser(r.nom + ' ' + r.ing.map(function (l) { return l[1]; }).join(' '));
   });
 
@@ -168,28 +178,45 @@
   var rechercheIng = document.getElementById('recherche-ing');
   rechercheIng.addEventListener('input', rendreStock);
 
+  var rayonsOuverts = {}; // rayons dépliés (mémoire de la session)
+
   function rendreStock() {
     var q = normaliser(rechercheIng.value.trim());
     var html = '';
     ORDRE_RAYONS.forEach(function (rayon) {
-      var items = INGREDIENTS.filter(function (l) {
-        return l[2] === rayon && (!q || normaliser(l[1]).indexOf(q) >= 0);
-      });
+      var tous = INGREDIENTS.filter(function (l) { return l[2] === rayon; });
+      var items = q ? tous.filter(function (l) { return normaliser(l[1]).indexOf(q) >= 0; }) : tous;
       if (!items.length) return;
-      html += '<div class="rayon"><h2>' + echapper(rayon) + '</h2><div class="ings">';
-      items.forEach(function (l) {
-        var id = l[0];
-        var toujours = !!etat.toujours[id];
-        var coche = toujours || !!etat.stock[id];
-        html += '<div class="ing' + (toujours ? ' toujours' : coche ? ' coche' : '') + '">' +
-          '<label><input type="checkbox" data-id="' + id + '"' + (coche ? ' checked' : '') + (toujours ? ' disabled' : '') + '>' +
-          echapper(l[1]) + '</label>' +
-          '<button class="pin' + (toujours ? ' on' : '') + '" data-pin="' + id + '" title="Toujours en stock" aria-label="Toujours en stock">📌</button>' +
-          '</div>';
-      });
-      html += '</div></div>';
+      var ouvert = q ? true : !!rayonsOuverts[rayon];
+      var nbC = tous.filter(function (l) { return etat.stock[l[0]] && !etat.toujours[l[0]]; }).length;
+      var nbP = tous.filter(function (l) { return etat.toujours[l[0]]; }).length;
+      var compte = [];
+      if (nbC) compte.push(nbC + ' coché' + (nbC > 1 ? 's' : ''));
+      if (nbP) compte.push(nbP + ' 📌');
+      html += '<div class="rayon' + (ouvert ? ' ouvert' : '') + '">' +
+        '<button class="tete-rayon" data-rayon="' + echapper(rayon) + '"' + (q ? ' disabled' : '') + '>' +
+        '<span class="fleche">' + (ouvert ? '▾' : '▸') + '</span>' + echapper(rayon) +
+        '<span class="compte">' + compte.join(' · ') + '</span></button>';
+      if (ouvert) {
+        html += '<div class="ings">';
+        items.forEach(function (l) {
+          var id = l[0];
+          var toujours = !!etat.toujours[id];
+          var coche = toujours || !!etat.stock[id];
+          html += '<div class="ing' + (toujours ? ' toujours' : coche ? ' coche' : '') + '">' +
+            '<label><input type="checkbox" data-id="' + id + '"' + (coche ? ' checked' : '') + (toujours ? ' disabled' : '') + '>' +
+            echapper(l[1]) + '</label>' +
+            '<button class="pin' + (toujours ? ' on' : '') + '" data-pin="' + id + '" title="Toujours en stock" aria-label="Toujours en stock">📌</button>' +
+            '</div>';
+        });
+        html += '</div>';
+      }
+      html += '</div>';
     });
     document.getElementById('liste-ing').innerHTML = html || '<p class="vide">Aucun ingrédient ne correspond.</p>';
+    majResumeStock();
+  }
+  function majResumeStock() {
     var nb = Object.keys(etat.stock).filter(function (k) { return etat.stock[k]; }).length;
     var nbT = Object.keys(etat.toujours).filter(function (k) { return etat.toujours[k]; }).length;
     document.getElementById('resume-stock').textContent =
@@ -197,6 +224,13 @@
   }
 
   document.getElementById('liste-ing').addEventListener('click', function (e) {
+    var tete = e.target.closest('[data-rayon]');
+    if (tete) {
+      var ray = tete.getAttribute('data-rayon');
+      rayonsOuverts[ray] = !rayonsOuverts[ray];
+      rendreStock();
+      return;
+    }
     var pin = e.target.closest('[data-pin]');
     if (pin) {
       var id = pin.getAttribute('data-pin');
@@ -211,10 +245,7 @@
     var id = cb.getAttribute('data-id');
     if (cb.checked) etat.stock[id] = true; else delete etat.stock[id];
     ecrire('stock', etat.stock);
-    cb.closest('.ing').classList.toggle('coche', cb.checked);
-    var nb = Object.keys(etat.stock).length;
-    var nbT = Object.keys(etat.toujours).length;
-    document.getElementById('resume-stock').textContent = nb + ' ingrédient(s) coché(s) · ' + nbT + ' toujours en stock 📌';
+    rendreStock();
   });
   document.getElementById('btn-decocher').addEventListener('click', function () {
     if (!confirm('Décocher tous les ingrédients ? (Les ingrédients 📌 « toujours en stock » restent.)')) return;
@@ -261,7 +292,7 @@
     return '<span class="etoiles-mini">' + '★★★★★'.slice(0, n) + '</span>';
   }
 
-  function carte(r, manquants) {
+  function carte(r, manquants, facultatifIci) {
     var c = cuissonDe(r.id, r.temp, r.temps);
     var note = etat.notes[r.id];
     var badge = manquants.length === 0
@@ -272,11 +303,32 @@
       '<div class="meta"><span>🌡️ ' + echapper(c.temp) + '</span><span>⏱️ ' + echapper(c.temps) + '</span>' +
       '<span>' + CATS[r.cat] + '</span>' + (r.vegetarien ? '<span>🌱</span>' : '') +
       (note && note.etoiles ? etoilesTexte(note.etoiles) : '') + '</div>' +
-      badge + '</button>';
+      badge + (facultatifIci ? '<span class="badge option">' + echapper(facultatifIci) + ' : facultatif ici</span>' : '') + '</button>';
   }
+
+  /* Filtre « Recettes avec : <aliment> » venu de l'onglet Cuissons (non mémorisé). */
+  var filtreAliment = null; // {titre, ids:[...], mot:'...'}
+  function lienAliment(r) {
+    // 2 = ingrédient obligatoire (ou nom de recette), 1 = seulement facultatif, 0 = absent
+    var fa = filtreAliment;
+    if (fa.mot) return r.texteNom.indexOf(fa.mot) >= 0 ? 2 : 0;
+    var res = 0;
+    fa.ids.forEach(function (id) { if (r.idsObl[id]) res = 2; else if (r.idsTous[id] && res < 1) res = 1; });
+    return res;
+  }
+  document.getElementById('bandeau-aliment').addEventListener('click', function (e) {
+    if (!e.target.closest('button')) return;
+    filtreAliment = null;
+    rendreRecettes();
+  });
 
   function rendreRecettes() {
     majBoutonsFiltres();
+    var bandeau = document.getElementById('bandeau-aliment');
+    if (filtreAliment) {
+      bandeau.innerHTML = '<span>🍽️ Recettes avec : ' + echapper(filtreAliment.titre) + '</span><button aria-label="Retirer ce filtre">✕</button>';
+      bandeau.hidden = false;
+    } else { bandeau.innerHTML = ''; bandeau.hidden = true; }
     var q = normaliser(document.getElementById('recherche-rec').value.trim());
     var f = etat.filtres;
     var liste = [];
@@ -287,10 +339,13 @@
       if (f.vege && !r.vegetarien) return;
       if (f.cat && r.cat !== f.cat) return;
       if (q && r.texteRecherche.indexOf(q) < 0) return;
-      liste.push({ r: r, m: m });
+      var lien = filtreAliment ? lienAliment(r) : 2;
+      if (!lien) return;
+      liste.push({ r: r, m: m, opt: lien === 1 });
     });
     var note = function (x) { return (etat.notes[x.r.id] && etat.notes[x.r.id].etoiles) || 0; };
     liste.sort(function (a, b) {
+      if (a.opt !== b.opt) return a.opt ? 1 : -1; // ingrédient obligatoire d'abord
       if (f.tri === 'note') return note(b) - note(a) || a.m.length - b.m.length || a.r.nom.localeCompare(b.r.nom);
       if (f.tri === 'duree') return dureeDe(a.r) - dureeDe(b.r) || a.r.nom.localeCompare(b.r.nom);
       if (f.tri === 'nom') return a.r.nom.localeCompare(b.r.nom);
@@ -300,7 +355,7 @@
     document.getElementById('compte-rec').textContent = liste.length + ' recette(s) sur ' + RECETTES.length +
       (nbStock === 0 ? ' — astuce : cochez vos ingrédients dans le garde-manger.' : '');
     document.getElementById('liste-rec').innerHTML = liste.length
-      ? liste.map(function (x) { return carte(x.r, x.m); }).join('')
+      ? liste.map(function (x) { return carte(x.r, x.m, x.opt ? filtreAliment.titre : ''); }).join('')
       : '<p class="vide">Aucune recette avec ces filtres.<br>Essayez « Toutes » ou cochez d\'autres ingrédients.</p>';
   }
 
@@ -430,32 +485,108 @@
   }
 
   /* ---------- Cuissons de base ---------- */
+  // Regroupe les lignes d'un même aliment (venant de plusieurs livrets) sous un seul titre,
+  // et relie chaque groupe aux ingrédients (ids) ou à un mot du nom des recettes (mot).
+  var GROUPES_BASE = [
+    { titre: 'Steak / entrecôte', re: /^steak|entrecote/, ids: ['steak'] },
+    { titre: 'Burger / steak haché', re: /burger/, ids: ['steak_hache', 'boeuf_hache'] },
+    { titre: 'Boulettes de viande', re: /boulettes/, ids: ['boeuf_hache', 'porc_hache', 'agneau_hache'] },
+    { titre: 'Bacon / pancetta / jambon cru', re: /bacon|pancetta|jambon de parme/, ids: ['bacon', 'lardons', 'jambon_cru'] },
+    { titre: 'Saucisses', re: /^saucisse/, ids: ['saucisse', 'merguez'] },
+    { titre: 'Porc (filet, côtes)', re: /porc/, ids: ['porc_filet', 'porc_cote', 'porc_roti'] },
+    { titre: 'Côtes d’agneau', re: /agneau/, ids: ['agneau'] },
+    { titre: 'Saumon', re: /saumon/, ids: ['saumon'] },
+    { titre: 'Poisson blanc (cabillaud, tilapia…)', re: /cabillaud|tilapia|espadon|poisson entier/, ids: ['cabillaud', 'poisson_blanc'] },
+    { titre: 'Poisson pané', re: /poisson pane/, ids: ['poisson_pane'] },
+    { titre: 'Crevettes', re: /crevettes/, ids: ['crevettes'] },
+    { titre: 'Frites surgelées', re: /frites surgelees/, ids: ['frites_surgelees'] },
+    { titre: 'Frites fraîches', re: /frites (maison|fraiches)/, ids: ['pdt'] },
+    { titre: 'Pommes de terre (potatoes, quartiers, grenaille)', re: /potatoes|pomme de terre|pommes de terre/, ids: ['pdt'] },
+    { titre: 'Patate douce', re: /patate douce/, ids: ['patate_douce'] },
+    { titre: 'Poulet entier', re: /poulet entier/, ids: ['poulet_entier'] },
+    { titre: 'Ailes de poulet', re: /ailes de poulet/, ids: ['poulet_ailes'] },
+    { titre: 'Cuisses / pilons de poulet', re: /pilon|cuisse/, ids: ['poulet_cuisse', 'poulet_pilon'] },
+    { titre: 'Blanc / escalope de poulet', re: /blanc de poulet|escalope/, ids: ['poulet_blanc'] },
+    { titre: 'Nuggets / croquettes de poulet surgelés', re: /nuggets|croquettes de poulet/, ids: ['nuggets_surgeles'] },
+    { titre: 'Brocoli, chou-fleur', re: /brocoli|chou-fleur/, ids: ['brocoli', 'chou_fleur'] },
+    { titre: 'Courgettes / légumes du soleil', re: /courgette|legumes du soleil/, ids: ['courgette', 'aubergine', 'poivron'] },
+    { titre: 'Carottes', re: /carotte/, ids: ['carotte'] },
+    { titre: 'Choux de Bruxelles', re: /bruxelles/, ids: ['choux_bruxelles'] },
+    { titre: 'Courge musquée', re: /courge/, ids: ['courge'] },
+    { titre: 'Maïs (épi)', re: /^mais/, ids: ['mais'] },
+    { titre: 'Œufs durs', re: /ufs durs/, ids: ['oeuf'] },
+    { titre: 'Croissants surgelés', re: /croissant/, ids: ['viennoiserie_surgelee', 'croissant'] },
+    { titre: 'Pizza surgelée', re: /pizza/, ids: ['pizza_surgelee'] },
+    { titre: 'Brownies', re: /brownie/, mot: 'brownie' },
+    { titre: 'Muffins / cupcakes', re: /muffin|cupcake/, mot: 'muffin' },
+    { titre: 'Gâteau', re: /^gateau/, mot: 'gateau' },
+    { titre: 'Petits pains à la cannelle', re: /cannelle/, mot: 'cannelle' },
+    { titre: 'Pommes au four', re: /pommes au four/, ids: ['pomme'] },
+    { titre: 'Pain grillé / croque', re: /pain grille|croque/, ids: ['pain'] },
+    { titre: 'Rondelles d’oignon', re: /rondelles/, mot: 'rondelles' }
+  ];
+  function normBase(s) { return normaliser(s).replace(/[’']/g, ' '); }
+  var GROUPES = []; // [{titre, ids, mot, lignes:[index BASE], nb}]
+  (function () {
+    var parTitre = {};
+    BASE.forEach(function (b, i) {
+      var n = normBase(b[0]);
+      var g = null;
+      for (var k = 0; k < GROUPES_BASE.length; k++) if (GROUPES_BASE[k].re.test(n)) { g = GROUPES_BASE[k]; break; }
+      var titre = g ? g.titre : b[0];
+      if (!parTitre[titre]) {
+        parTitre[titre] = { titre: titre, ids: g && g.ids, mot: g && g.mot, lignes: [] };
+        GROUPES.push(parTitre[titre]);
+      }
+      parTitre[titre].lignes.push(i);
+    });
+    GROUPES.sort(function (a, b) { return a.titre.localeCompare(b.titre); });
+    GROUPES.forEach(function (g) {
+      g.nb = 0;
+      if (!g.ids && !g.mot) return;
+      filtreAliment = g;
+      RECETTES.forEach(function (r) { if (lienAliment(r)) g.nb++; });
+      filtreAliment = null;
+    });
+  })();
+
   var rechercheBase = document.getElementById('recherche-base');
   rechercheBase.addEventListener('input', rendreBase);
   var baseOuverte = null;
 
+  function idBase(b) { return 'base-' + b[0] + '|' + b[1] + '|' + b[4]; }
+
   function rendreBase() {
     var q = normaliser(rechercheBase.value.trim());
     var html = '';
-    BASE.forEach(function (b, i) {
-      var id = 'base-' + b[0] + '|' + b[1] + '|' + b[4];
-      if (q && normaliser(b[0] + ' ' + b[1]).indexOf(q) < 0) return;
-      var c = cuissonDe(id, b[2], b[3]);
-      html += '<button class="ligne-base" data-base="' + i + '"><span class="al">' + echapper(b[0]) +
-        '<small>' + echapper(b[1] ? b[1] + ' · ' : '') + echapper(b[4]) + '</small></span>' +
-        '<span class="v' + (c.modifTemp ? ' modifie' : '') + '">' + echapper(c.temp) + '</span>' +
-        '<span class="v' + (c.modifTemps ? ' modifie' : '') + '">' + echapper(c.temps) + '</span></button>';
-      if (baseOuverte === i) {
-        html += '<div class="edit-base">' +
-          '<label>Température<input id="b-temp" value="' + echapper(c.temp) + '"></label>' +
-          '<label>Temps<input id="b-temps" value="' + echapper(c.temps) + '"></label>' +
-          '<button class="btn-principal" id="b-save">Enregistrer</button>' +
-          '<button class="btn-secondaire" id="b-reset">Origine : ' + echapper(b[2] + ', ' + b[3]) + '</button></div>';
+    GROUPES.forEach(function (g, gi) {
+      var lignes = g.lignes;
+      if (q && normaliser(g.titre).indexOf(q) < 0) {
+        lignes = lignes.filter(function (i) { return normaliser(BASE[i][0] + ' ' + BASE[i][1]).indexOf(q) >= 0; });
+        if (!lignes.length) return;
       }
+      html += '<div class="groupe-base"><div class="titre-base"><h3>' + echapper(g.titre) + '</h3>' +
+        (g.nb ? '<button class="voir-rec" data-voir="' + gi + '">🍽️ Recettes (' + g.nb + ')</button>' : '') + '</div>';
+      lignes.forEach(function (i) {
+        var b = BASE[i];
+        var c = cuissonDe(idBase(b), b[2], b[3]);
+        var detail = (b[0] !== g.titre ? b[0] + ' · ' : '') + (b[1] ? b[1] + ' · ' : '') + b[4];
+        html += '<button class="ligne-base" data-base="' + i + '"><span class="al"><small>' + echapper(detail) + '</small></span>' +
+          '<span class="v' + (c.modifTemp ? ' modifie' : '') + '">' + echapper(c.temp) + '</span>' +
+          '<span class="v' + (c.modifTemps ? ' modifie' : '') + '">' + echapper(c.temps) + '</span></button>';
+        if (baseOuverte === i) {
+          html += '<div class="edit-base">' +
+            '<label>Température<input id="b-temp" value="' + echapper(c.temp) + '"></label>' +
+            '<label>Temps<input id="b-temps" value="' + echapper(c.temps) + '"></label>' +
+            '<button class="btn-principal" id="b-save">Enregistrer</button>' +
+            '<button class="btn-secondaire" id="b-reset">Origine : ' + echapper(b[2] + ', ' + b[3]) + '</button></div>';
+        }
+      });
+      html += '</div>';
     });
     document.getElementById('liste-base').innerHTML = html || '<p class="vide">Aucun aliment ne correspond.</p>';
     if (baseOuverte !== null && document.getElementById('b-save')) {
-      var b = BASE[baseOuverte], id = 'base-' + b[0] + '|' + b[1] + '|' + b[4];
+      var b = BASE[baseOuverte], id = idBase(b);
       document.getElementById('b-save').onclick = function () {
         var t = document.getElementById('b-temp').value.trim();
         var d = document.getElementById('b-temps').value.trim();
@@ -476,6 +607,16 @@
     }
   }
   document.getElementById('liste-base').addEventListener('click', function (e) {
+    var v = e.target.closest('[data-voir]');
+    if (v) {
+      filtreAliment = GROUPES[Number(v.getAttribute('data-voir'))];
+      etat.filtres.manque = 99; // montrer aussi les recettes où il manque des ingrédients
+      ecrire('filtres', etat.filtres);
+      document.getElementById('recherche-rec').value = '';
+      afficherEcran('recettes');
+      window.scrollTo(0, 0);
+      return;
+    }
     var l = e.target.closest('[data-base]');
     if (!l) return;
     var i = Number(l.getAttribute('data-base'));

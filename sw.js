@@ -1,6 +1,6 @@
 /* Mode hors ligne : garde une copie des fichiers de l'appli dans la tablette.
    Changer VERSION à chaque mise à jour pour que la tablette récupère les nouveaux fichiers. */
-var VERSION = 'airfryer-v3';
+var VERSION = 'airfryer-v4';
 var FICHIERS = ['./', 'index.html', 'style.css', 'app.js', 'ingredients.js', 'recettes.js', 'base.js',
   'manifest.json', 'icon-192.png', 'icon-512.png'];
 

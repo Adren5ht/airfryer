@@ -45,8 +45,17 @@ main { max-width: 1100px; margin: 0 auto; padding: 12px; }
 .resume { font-size: 15px; color: var(--gris); margin: 6px 2px 12px; }
 
 /* Garde-manger */
-.rayon { margin-bottom: 16px; }
-.rayon h2 { font-size: 18px; margin: 14px 4px 8px; color: var(--orange); }
+.rayon { margin-bottom: 10px; }
+.tete-rayon {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 12px 16px;
+  font-size: 19px; font-weight: 700; color: var(--orange); text-align: left; cursor: pointer;
+  background: var(--carte); border: 2px solid var(--bord); border-radius: 14px;
+}
+.tete-rayon:disabled { cursor: default; opacity: 1; }
+.rayon.ouvert .tete-rayon { background: var(--orange-clair); border-color: var(--orange-clair); }
+.tete-rayon .fleche { width: 18px; color: var(--orange); }
+.tete-rayon .compte { margin-left: auto; font-size: 15px; font-weight: 600; color: var(--vert); }
+.rayon.ouvert .ings { margin: 8px 0 14px; }
 .ings { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
 .ing {
   display: flex; align-items: center; gap: 8px;
@@ -159,3 +168,15 @@ main { max-width: 1100px; margin: 0 auto; padding: 12px; }
 }
 .onglets button span { font-size: 24px; }
 .onglets button.on { color: var(--orange); font-weight: 700; }
+
+/* Cuissons groupées par aliment */
+.groupe-base { background: var(--carte); border: 2px solid var(--bord); border-radius: 14px; padding: 8px 10px; margin-bottom: 10px; }
+.titre-base { display: flex; align-items: center; gap: 10px; margin: 2px 4px 6px; }
+.titre-base h3 { font-size: 18px; margin: 0; flex: 1; }
+.voir-rec { padding: 8px 12px; border-radius: 20px; border: 2px solid var(--orange); background: #fff; color: var(--orange); font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.groupe-base .ligne-base { border: none; border-top: 1px solid var(--bord); border-radius: 0; margin: 0; background: transparent; }
+/* Bandeau « Recettes avec : … » */
+.bandeau { display: flex; align-items: center; gap: 10px; background: var(--orange-clair); color: var(--manque); border-radius: 12px; padding: 10px 14px; margin: 4px 0 10px; font-size: 17px; font-weight: 600; }
+.bandeau button { margin-left: auto; padding: 6px 14px; border-radius: 20px; border: 2px solid var(--orange); background: #fff; color: var(--orange); font-size: 16px; cursor: pointer; }
+.badge.option { background: #f5f5f4; color: var(--gris); margin-left: 6px; }
+.bandeau[hidden] { display: none; }
